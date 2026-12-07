@@ -3,7 +3,6 @@ package main
 import (
 	_ "embed"
 	"fmt"
-	"maps"
 
 	"aoc-2026/utils"
 )
@@ -23,8 +22,8 @@ func part1(nums []int) int {
 	n1 := 0
 	n2 := 0
 	n3 := 0
-	
-	for id := range(maps.Keys(numMap)) {
+
+	for id := range (numMap) {
 		count := numMap[id]
 		if count > n1 {
 			n3 = n2
@@ -44,7 +43,7 @@ func part1(nums []int) int {
 			v2 = id
 			continue
 		}
-		if (count > n3) {
+		if count > n3 {
 			n3 = count
 
 			v3 = id
@@ -52,11 +51,51 @@ func part1(nums []int) int {
 
 	}
 
-	return v1 * v2* v3
+	return v1 * v2 * v3
 }
 
 func part2(nums []int) int {
-	return 0
+	numMap := make(map[int]int)
+	for i := range nums {
+		numMap[nums[i]] += 1
+	}
+
+	v1 := 0
+	v2 := 0
+	v3 := 0
+	n1 := 9999
+	n2 := 9999
+	n3 := 9999
+
+	for id := range (numMap) {
+		count := numMap[id]
+		if count < n1 {
+			n3 = n2
+			n2 = n1
+			n1 = count
+
+			v3 = v2
+			v2 = v1
+			v1 = id
+			continue
+		}
+		if count < n2 {
+			n3 = n2
+			n2 = count
+
+			v3 = v2
+			v2 = id
+			continue
+		}
+		if count < n3 {
+			n3 = count
+
+			v3 = id
+		}
+
+	}
+
+	return v1 * v2 * v3
 }
 
 func main() {
