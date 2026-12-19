@@ -1,0 +1,4 @@
+Seed: tgvndjps
+Password start: 1404
+Password length: 16
+
