@@ -3,6 +3,8 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"maps"
+	"math"
 	"strconv"
 	"strings"
 
@@ -156,8 +158,149 @@ func parseInstructions(lines []string) []Instruction {
 	return instructions
 }
 
+func parseEquations(instructions []Instruction) ([]Equation, []Equation) {
+	xEquations := []Equation{}
+	yEquations := []Equation{}
+
+	for _, i := range instructions {
+		xTerms := make(map[string]float64)
+		yTerms := make(map[string]float64)
+
+		switch i.instructionType {
+		case CoordinateType:
+			xTerms[i.position] += 1
+			yTerms[i.position] += 1
+			xEq := Equation{
+				terms:    xTerms,
+				constant: float64(i.x),
+			}
+			yEq := Equation{
+				terms:    yTerms,
+				constant: float64(i.y),
+			}
+			xEquations = append(xEquations, xEq)
+			yEquations = append(yEquations, yEq)
+		case OffsetType:
+			xTerms[i.position] += 1
+			xTerms[i.relationA] += -1
+			yTerms[i.position] += 1
+			yTerms[i.relationA] += -1
+			xEq := Equation{
+				terms:    xTerms,
+				constant: float64(i.x),
+			}
+			yEq := Equation{
+				terms:    yTerms,
+				constant: float64(i.y),
+			}
+			xEquations = append(xEquations, xEq)
+			yEquations = append(yEquations, yEq)
+		case BetweenType:
+			xTerms[i.position] += 2
+			xTerms[i.relationA] += -1
+			xTerms[i.relationB] += -1
+			yTerms[i.position] += 2
+			yTerms[i.relationA] += -1
+			yTerms[i.relationB] += -1
+			xEq := Equation{
+				terms:    xTerms,
+				constant: 0,
+			}
+			yEq := Equation{
+				terms:    yTerms,
+				constant: 0,
+			}
+			xEquations = append(xEquations, xEq)
+			yEquations = append(yEquations, yEq)
+		}
+	}
+
+	return xEquations, yEquations
+}
+
+type Equation struct {
+	terms    map[string]float64
+	constant float64
+}
+
+func eliminate(equations []Equation) map[string]*Equation {
+	solved := make(map[string]*Equation)
+	for i := range equations {
+		e := &equations[i]
+		toSubtitute := []string{}
+
+		// Step 1
+		for term := range e.terms {
+			_, ok := solved[term]
+			if ok {
+				toSubtitute = append(toSubtitute, term)
+			}
+		}
+		for _, name := range toSubtitute {
+			subtract(e, solved[name], e.terms[name])
+		}
+
+		// Step 2
+		if len(e.terms) == 0 {
+			if math.Abs(e.constant) < 0.000000001 {
+				continue
+			} else {
+				panic("inconsistant equaion 0 = constant")
+			}
+		}
+
+		// Step 3
+		var pivot string
+		for term := range e.terms {
+			pivot = term
+			break
+		}
+		normalize(e, pivot)
+		for _, eq := range solved {
+			c, ok := eq.terms[pivot]
+			if !ok {
+				continue
+			}
+			subtract(eq, e, c)
+		}
+
+		solved[pivot] = e
+	}
+
+	return solved
+}
+
+func normalize(eq *Equation, pivot string) {
+	first := eq.terms[pivot]
+	if first == 0 {
+		return
+	}
+	for t := range eq.terms {
+		eq.terms[t] /= first
+	}
+	eq.constant /= first
+}
+
+func subtract(target, source *Equation, c float64) {
+	for k, v := range source.terms {
+		target.terms[k] -= c * v
+	}
+
+	target.constant -= c * source.constant
+
+	maps.DeleteFunc(target.terms, func(term string, value float64) bool {
+		return math.Abs(value) < 0.000000001
+	})
+}
+
 func part2(lines []string) (int, int) {
-	return 0, 0
+	instructions := parseInstructions(lines)
+	xEquations, yEquations := parseEquations(instructions)
+
+	solvedX := eliminate(xEquations)
+	solvedY := eliminate(yEquations)
+
+	return int(solvedX["X"].constant), int(solvedY["X"].constant)
 }
 
 func main() {
