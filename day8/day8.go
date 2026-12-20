@@ -9,7 +9,7 @@ import (
 	"aoc-2026/utils"
 )
 
-//go:embed test.txt
+//go:embed input.txt
 var input string
 
 func part1(lines []string) string {
@@ -75,23 +75,51 @@ func part2(lines []string) string {
 	}
 
 	passwordStart += 100000000000000
-	password := seed
-	index := 0
 
-	for {
-		if len(password) >= int(passwordStart)+int(passwordLength) {
-			break
-		}
-
-		s := password[index : 2*index+1]
-		for j := len(s) - 1; j >= 0; j-- {
-			password += string(s[j])
-		}
-		index++
-		fmt.Println(len(password))
+	var pw strings.Builder
+	for i := range passwordLength {
+		pw.WriteString((string(seed[indexOfSeedInPosition(
+			int(passwordStart+i),
+			len(seed),
+		)])))
 	}
 
-	return password[passwordStart-1 : passwordStart+passwordLength-1]
+	return pw.String()
+}
+
+func indexOfSeedInPosition(pos, seedLength int) int {
+
+	if pos <= seedLength {
+		return pos - 1
+	}
+	prevStep := stepThatAddedPosition(pos, seedLength)
+
+	k := pos - stringLengthAfterStep(prevStep-1, seedLength)
+
+	k = 2*(prevStep) - 1 - k
+	if k < seedLength {
+		return k
+	}
+
+	return indexOfSeedInPosition(k+1, seedLength)
+}
+
+func stringLengthAfterStep(step, seedLength int) int {
+	return seedLength + (step*(step+1))/2
+}
+
+func stepThatAddedPosition(position, seedLength int) int {
+	if position <= seedLength {
+		return 0
+	}
+
+	for i := 1; i > 0; i++ {
+		if stringLengthAfterStep(i, seedLength) >= position {
+			return i
+		}
+	}
+
+	return 0
 }
 
 func main() {
