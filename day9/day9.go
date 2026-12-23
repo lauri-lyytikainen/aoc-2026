@@ -14,6 +14,20 @@ func printBoard(lines []string) {
 	fmt.Println("-------------------")
 	for _, line := range lines {
 		for _, c := range line {
+			switch c {
+			case 'F':
+				c = '┌'
+			case '7':
+				c = '┐'
+			case 'L':
+				c = '└'
+			case 'J':
+				c = '┘'
+			case '|':
+				c = '│'
+			case '-':
+				c = '─'
+			}
 			fmt.Print(string(c) + "")
 		}
 		fmt.Print("\n")
@@ -207,11 +221,201 @@ func fillBoardCorners(board []string) {
 }
 
 func part2(board []string) int {
-	return 0
+	fillBoardCorners(board)
+
+	progressMade := true
+	for progressMade {
+
+		progressMade = fillSolvablePlaces(board, false)
+		progressMade = fillSolvablePlaces(board, true)
+	}
+	// printBoard(board)
+
+	solveRecursivly(board, 0)
+	// printBoard(board)
+
+	return calculateCost(board)
+}
+
+func solveRecursivly(board []string, index int) bool {
+
+	w := len(board[0])
+	h := len(board)
+	if index >= w*h {
+		return true
+	}
+
+	y := index / w
+	x := index % w
+
+	currentChar := board[y][x]
+	// Skip solved
+	if currentChar != '.' {
+		return solveRecursivly(board, index+1)
+	}
+
+	possibleSymbols := []string{"F", "7", "J", "L", "-", "|"}
+	row := board[y]
+	for _, s := range possibleSymbols {
+		board[y] = row[:x] + s + row[x+1:]
+		if !isValidAddition(board, x, y) || boardHasLoops(board, x, y) {
+			board[y] = row[:x] + "." + row[x+1:]
+			continue
+		}
+		// printBoard(board)
+		result := solveRecursivly(board, index+1)
+		if result {
+			return true
+		}
+	}
+	board[y] = row[:x] + "." + row[x+1:]
+
+	return false
+}
+
+func boardHasLoops(board []string, x, y int) bool {
+	visited := make(map[int]bool)
+	h := len(board)
+	w := len(board[0])
+
+	countOfWalls := 0
+	for _, row := range board {
+		for _, c := range row {
+			if c == '#' {
+				countOfWalls++
+			}
+		}
+	}
+	// Have a map of visited cells
+	// Loop trough each of them
+	// If not visited yet
+	// Walk to next connecting cell, and repeat
+	// if ended up to . no loop
+	// if ended up to starting location, a loop
+	// but only if the loop length is less that w * h - count of #
+
+	index := x + y*w
+	// for index := range h * w {
+	// if visited[index] {
+	// 	continue
+	// }
+
+	startingX := index % w
+	startingY := index / w
+
+	currentX, currentY := startingX, startingY
+	// fmt.Println(currentX, currentY)
+
+	continuing := true
+	direction := Up
+	loopLenght := 0
+
+	for continuing {
+		currentIndex := currentX + currentY*h
+		if visited[currentIndex] {
+			break
+		}
+		loopLenght++
+		visited[currentIndex] = true
+		symbol := board[currentY][currentX]
+		// fmt.Println(string(symbol), "at x:", currentX, "y:", currentY)
+		switch symbol {
+		case 'F':
+			if direction == Up {
+				currentX++
+				direction = Right
+			} else {
+				currentY++
+				direction = Down
+			}
+		case '7':
+			if direction == Up {
+				currentX--
+				direction = Left
+			} else {
+				currentY++
+				direction = Down
+			}
+		case 'L':
+			if direction == Down {
+				currentX++
+				direction = Right
+			} else {
+				currentY--
+				direction = Up
+			}
+		case 'J':
+			if direction == Down {
+				currentX--
+				direction = Left
+			} else {
+				currentY--
+				direction = Up
+			}
+		case '|':
+			if direction == Down {
+				currentY++
+				direction = Down
+			} else {
+				currentY--
+				direction = Up
+			}
+		case '-':
+			if direction == Right {
+				currentX++
+				direction = Right
+			} else {
+				currentX--
+				direction = Left
+			}
+		case '.':
+			return false
+		case '#':
+			return false
+		}
+		if currentX == startingX && currentY == startingY {
+			if loopLenght != (w*h - countOfWalls) {
+				return true
+			}
+			return false
+		}
+	}
+	// }
+
+	return false
+}
+
+func isValidAddition(board []string, x, y int) bool {
+	symbol := board[y][x]
+	cTop := canConnect(Up, board, x, y, false)
+	cLeft := canConnect(Left, board, x, y, false)
+	cRight := canConnect(Right, board, x, y, false)
+	cDown := canConnect(Down, board, x, y, false)
+	cTopNoDots := canConnect(Up, board, x, y, true)
+	cLeftNoDots := canConnect(Left, board, x, y, true)
+	cRightNoDots := canConnect(Right, board, x, y, true)
+	cDownNoDots := canConnect(Down, board, x, y, true)
+	switch symbol {
+	case 'F':
+		return cRight && cDown && !cLeftNoDots && !cTopNoDots
+	case '7':
+		return cLeft && cDown && !cRightNoDots && !cTopNoDots
+	case 'J':
+		return cTop && cLeft && !cDownNoDots && !cRightNoDots
+	case 'L':
+		return cTop && cRight && !cDownNoDots && !cLeftNoDots
+	case '-':
+		return cLeft && cRight && !cTopNoDots && !cDownNoDots
+	case '|':
+		return cTop && cDown && !cLeftNoDots && !cRightNoDots
+	}
+
+	return false
 }
 
 func main() {
 	rows := utils.Lines(input)
 	fmt.Println("Part 1:", part1(rows))
+
 	fmt.Println("Part 2:", part2(rows))
 }
